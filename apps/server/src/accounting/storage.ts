@@ -171,7 +171,7 @@ export async function captureAccountingData(
     },
     currency: "JPY",
     missingData:
-      "費目・用途・開始残高・購入日など未保存の事実は不明。支出は承認済み立替の反映分を含み、立替申請は別計上していません。",
+      "開始残高と購入日は未保存です。用途や費目の専用欄はありませんが、説明・立替の件名・メモに記載された内容は利用できます。承認済みの立替は支出に含まれています。",
     entries: [
       ...income.results.map((row) => ({
         id: row.id,
@@ -180,6 +180,7 @@ export async function captureAccountingData(
         description: row.description,
         recordedDate: new Date(Number(row.occurred_on) * 1000).toISOString(),
         dateSource: "income_records.occurred_on",
+        dateLabel: "収入日",
       })),
       ...expense.results.map((row) => ({
         id: row.id,
@@ -196,6 +197,8 @@ export async function captureAccountingData(
               }
             : null,
         recordedDate: new Date(Number(row.occurred_on) * 1000).toISOString(),
+        dateLabel: row.source === "reimbursement" ? "立替申請日" : "支出日",
+        purchaseDate: null,
         dateSource:
           row.source === "reimbursement"
             ? "立替申請日（購入日は未保存）"

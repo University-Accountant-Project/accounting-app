@@ -146,26 +146,35 @@ test("captures only tenant ledger entries, filters Tokyo dates and does not doub
   f.sqlite
     .exec(`INSERT INTO income_records(id,circle_id,amount,description,occurred_on,recorded_by) VALUES
     ('i-a','a',2000,'Fees',${when},'actor'),('i-b','b',99999,'Private',${when},'actor'),('old','a',100,'Old',${when - 1},'actor');
-    INSERT INTO reimbursement_requests(id,circle_id,payer_name,amount,receipt_image_key,title,status) VALUES
-    ('r','a','Payer',500,'private-receipt','Stationery','approved'),('pending','a','Payer',800,'private-receipt2','Pending','pending');
+    INSERT INTO reimbursement_requests(id,circle_id,payer_name,amount,receipt_image_key,title,memo,status) VALUES
+    ('r','a','Payer',500,'private-receipt','Stationery','For the workshop','approved'),('pending','a','Payer',800,'private-receipt2','Pending',NULL,'pending');
     INSERT INTO expense_records(id,circle_id,amount,description,occurred_on,source,reimbursement_request_id) VALUES
-    ('e','a',500,'Stationery',${when},'reimbursement','r');`);
+    ('e','a',500,'Stationery',${when},'reimbursement','r'),('m','a',100,'Fare',${when},'manual',NULL);`);
   const result = await captureAccountingData(
     f.db,
     "a",
     parsePeriod("2026-04-01", "2026-04-01"),
   );
-  assert.equal(result.entries.length, 2);
+  assert.equal(result.entries.length, 3);
   assert.equal(result.organization.name, "Circle A");
-  assert.equal(
-    result.entries.find((row) => row.direction === "expense").dateSource,
-    "立替申請日（購入日は未保存）",
+  const entries = Object.fromEntries(
+    result.entries.map((row) => [row.id, row]),
   );
+  assert.equal(entries["i-a"].dateLabel, "収入日");
+  assert.equal(entries.m.dateLabel, "支出日");
+  assert.equal(entries.m.purchaseDate, null);
+  assert.equal(entries.e.dateLabel, "立替申請日");
+  assert.equal(entries.e.purchaseDate, null);
+  assert.deepEqual(entries.e.reimbursement, {
+    title: "Stationery",
+    memo: "For the workshop",
+    payerName: "Payer",
+  });
   assert(!JSON.stringify(result).includes("Private"));
   assert(!JSON.stringify(result).includes("private-receipt"));
   assert.equal(
     (await captureAccountingData(f.db, "a", parsePeriod())).entries.length,
-    3,
+    4,
   );
 });
 
